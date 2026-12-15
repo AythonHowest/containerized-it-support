@@ -1,0 +1,13 @@
+# Environment variables
+.env
+
+# Database backups
+backups/
+*.sql
+
+# Temporary files
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
