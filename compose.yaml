@@ -1,0 +1,131 @@
+name: containerized-it-support
+services:
+
+# MariaDB - Central database server
+
+  db:
+    image: mariadb:11.8.6
+    container_name: itsupport-db
+    restart: unless-stopped
+
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      GLPI_DB_NAME: ${GLPI_DB_NAME}
+      GLPI_DB_USER: ${GLPI_DB_USER}
+      GLPI_DB_PASSWORD: ${GLPI_DB_PASSWORD}
+      BOOKSTACK_DB_NAME: ${BOOKSTACK_DB_NAME}
+      BOOKSTACK_DB_USER: ${BOOKSTACK_DB_USER}
+      BOOKSTACK_DB_PASSWORD: ${BOOKSTACK_DB_PASSWORD}
+
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./database/init/01-create-databases.sh:/docker-entrypoint-initdb.d/01-create-databases.sh:ro
+
+    networks:
+      - backend
+
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+# GLPI - Ticketing system
+
+  glpi:
+    image: glpi/glpi:12.0.3
+    container_name: itsupport-glpi
+    restart: unless-stopped
+
+    environment:
+      GLPI_DB_HOST: db
+      GLPI_DB_PORT: 3306
+      GLPI_DB_NAME: ${GLPI_DB_NAME}
+      GLPI_DB_USER: ${GLPI_DB_USER}
+      GLPI_DB_PASSWORD: ${GLPI_DB_PASSWORD}
+
+    ports:
+      - "${BIND_ADDRESS}:8080:80"
+
+    volumes:
+      - glpi_data:/var/glpi
+
+    networks:
+      - frontend
+      - backend
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+# BookStack - Knowledge Base
+
+  bookstack:
+    image: lscr.io/linuxserver/bookstack:v26.12-ls304
+    container_name: itsupport-bookstack
+    restart: unless-stopped
+
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: ${TZ}
+
+      APP_URL: http://${SERVER_HOST}:8081
+      APP_KEY: ${APP_KEY}
+
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${BOOKSTACK_DB_NAME}
+      DB_USERNAME: ${BOOKSTACK_DB_USER}
+      DB_PASSWORD: ${BOOKSTACK_DB_PASSWORD}
+
+    ports:
+      - "${BIND_ADDRESS}:8081:80"
+
+    volumes:
+      - bookstack_config:/config
+
+    networks:
+      - frontend
+      - backend
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+# Uptime Kuma - Monitoring / Status page
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:1.23.17
+    container_name: itsupport-uptime
+    restart: unless-stopped
+
+    ports:
+      - "${BIND_ADDRESS}:3001:3001"
+
+    volumes:
+      - uptime_data:/app/data
+
+    networks:
+      - frontend
+
+# Docker networks
+
+networks:
+
+  frontend:
+    driver: bridge
+
+  backend:
+    driver: bridge
+    internal: true
+
+# Persistent volumes
+
+volumes:
+
+  mariadb_data:
+  glpi_data:
+  bookstack_config:
+  uptime_data:
