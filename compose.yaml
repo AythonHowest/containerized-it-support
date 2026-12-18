@@ -45,9 +45,6 @@ services:
       GLPI_DB_USER: ${GLPI_DB_USER}
       GLPI_DB_PASSWORD: ${GLPI_DB_PASSWORD}
 
-    ports:
-      - "${BIND_ADDRESS}:8080:80"
-
     volumes:
       - glpi_data:/var/glpi
 
@@ -71,7 +68,7 @@ services:
       PGID: ${PGID}
       TZ: ${TZ}
 
-      APP_URL: http://${SERVER_HOST}:8081
+      APP_URL: https://bookstack.home.arpa
       APP_KEY: ${APP_KEY}
 
       DB_HOST: db
@@ -79,9 +76,6 @@ services:
       DB_DATABASE: ${BOOKSTACK_DB_NAME}
       DB_USERNAME: ${BOOKSTACK_DB_USER}
       DB_PASSWORD: ${BOOKSTACK_DB_PASSWORD}
-
-    ports:
-      - "${BIND_ADDRESS}:8081:80"
 
     volumes:
       - bookstack_config:/config
@@ -101,15 +95,36 @@ services:
     container_name: itsupport-uptime
     restart: unless-stopped
 
-    ports:
-      - "${BIND_ADDRESS}:3001:3001"
-
     volumes:
       - uptime_data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
 
     networks:
       - frontend
+
+# Caddy - Reverse Proxy and HTTPS
+
+  caddy:
+    image: caddy:2
+    container_name: itsupport-caddy
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+    networks:
+      - frontend
+
+    depends_on:
+      - glpi
+      - bookstack
+      - uptime-kuma
 
 # Docker networks
 
@@ -130,3 +145,5 @@ volumes:
   glpi_data:
   bookstack_config:
   uptime_data:
+  caddy_data:
+  caddy_config:

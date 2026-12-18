@@ -1,0 +1,14 @@
+glpi.home.arpa {
+    tls internal
+    reverse_proxy glpi:80
+}
+
+bookstack.home.arpa {
+    tls internal
+    reverse_proxy bookstack:80
+}
+
+status.home.arpa {
+    tls internal
+    reverse_proxy uptime-kuma:3001
+}

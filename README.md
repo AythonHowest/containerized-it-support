@@ -6,12 +6,13 @@
 Dit project bevat een gecontaineriseerde IT-supportomgeving,
 opgebouwd met Docker Compose.
 
-De omgeving bestaat uit vier services:
+De omgeving bestaat uit vijf services:
 
 - GLPI: Ticketing systeem
 - BookStack: Knowledge Base
 - MariaDB: Centrale database
 - Uptime Kuma: Monitoring en statuspagina
+- Caddy: Reverse proxy en HTTPS
 
 ## 2. Architectuur
 
@@ -22,7 +23,11 @@ De omgeving gebruikt twee Docker-netwerken:
 - frontend: communicatie met de webapplicaties
 - backend: interne databasecommunicatie
 
-MariaDB is uitsluitend verbonden met het backend-netwerk.
+MariaDB is uitsluitend verbonden met het backend-netwerk.µ
+
+Caddy fungeert als reverse proxy en verzorgt de HTTPS-verbindingen naar de webapplicaties via de internet domeinnamen.
+
+Docker-volumes zorgen ervoor dat belangrijke gegevens behouden blijven wanneer containers opnieuw worden aangemaakt.
 
 ## 3. Vereisten
 
@@ -69,14 +74,42 @@ docker compose config
 ```bash
 docker compose up -d
 ```
+### Stap 5: DNS configureren
+
+Open hosts als administrator:
+
+```bash
+C:\Windows\System32\drivers\etc\hosts
+```
+Voeg volgende configuratie toe aan de Windows-client (vervang het IP-adres door dat van de Ubuntu-server):
+
+```bash
+IP_ADRES glpi.home.arpa
+IP_ADRES bookstack.home.arpa
+IP_ADRES status.home.arpa
+```
+
+### Stap 6: HTTPS-certificaat installeren
+
+Caddy gebruikt een interne Certificate Authority om TLS-certificaten aan te maken.
+
+Exporteer het publieke rootcertificaat op Ubuntu:
+
+```bash
+docker compose exec -T caddy \
+  cat /data/caddy/pki/authorities/local/root.crt \
+  > ~/caddy-root.crt
+```
+
+Installeer het certificaat op de Windows-client als Trusted Root Certification Authority.
 
 ## 5. Applicaties
 
 | Applicatie | URL |
 |---|---|
-| GLPI | http://SERVER_IP:8080 |
-| BookStack | http://SERVER_IP:8081 |
-| Uptime Kuma | http://SERVER_IP:3001 |
+| GLPI | https://glpi.home.arpa |
+| BookStack | https://bookstack.home.arpa |
+| Uptime Kuma | https://status.home.arpa |
 
 ## 6. Beheer
 
